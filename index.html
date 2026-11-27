@@ -199,7 +199,7 @@
 
     <header class="story-hero">
       <p class="eyebrow">Hoa &amp; Erika’s 2026 Birthday Edition</p>
-      <h1>Summer Story</h1>
+      <h1>Summer Journal</h1>
       <img class="story-hero-illustration" src="assets/hero-summer-journal.png" alt="" aria-hidden="true" />
     </header>
 
@@ -266,7 +266,7 @@
       <p id="keepsakeStatus" class="keepsake-status" aria-live="polite"></p>
 
       <div class="keepsake-bottom-actions page-bottom-actions" aria-label="Keepsake actions">
-        <button id="saveKeepsakeBtn" class="secondary-button" type="button" disabled>Save to Camera Roll</button>
+        <button id="saveKeepsakeBtn" class="secondary-button" type="button" disabled>Save Keepsake</button>
         <button id="shareKeepsakeBtn" class="secondary-button" type="button" disabled>Share</button>
       </div>
     </section>
@@ -334,7 +334,7 @@
     </div>
 
       <div id="standardQuestFields" class="quest-form-fields">
-      <input id="mediaInput" class="media-input" type="file" accept="image/*,video/*" aria-label="Choose a photo or video" />
+      <input id="mediaInput" class="media-input" type="file" accept="image/*,video/*" aria-label="Choose a photo" />
 
       <label id="mediaUpload" class="upload-box" for="mediaInput">
         <span class="upload-title">Capture the Moment</span>
@@ -377,7 +377,7 @@
 
       <label class="field caption-field">
         <span>Caption <small>Optional but encouraged</small></span>
-        <textarea id="captionInput" class="text-input" rows="3" placeholder="What made this moment memorable? What happened that this photo can't capture? Write down few words you'll be happy to read again someday."></textarea>
+        <textarea id="captionInput" class="text-input" rows="3" placeholder="What made this moment memorable? What happened that this photo can't capture? Write down a few words you'll be happy to read again someday."></textarea>
       </label>
 
       <div id="bonusField" class="bonus-field" hidden></div>
@@ -413,6 +413,11 @@
 
         <section id="finalResults" class="final-results" aria-live="polite" hidden></section>
       </div>
+      <section id="draftSaveError" class="memory-recovery" hidden aria-label="Draft save failed">
+        <p role="alert">We couldn't save your latest changes. Keep this quest open and try again.</p>
+        <button id="retryDraftSave" class="secondary-button" type="button">Retry saving draft</button>
+        <button id="discardLatestChanges" class="text-button" type="button" hidden>Leave without saving latest changes</button>
+      </section>
       <button id="saveQuest" class="primary-button" type="submit">Save memory</button>
       <button id="removeQuest" class="adventure-text-button" type="button">Remove Memory</button>
     </div>
@@ -500,7 +505,7 @@
   >
     <h2 id="removeMemoryTitle">Remove this memory?</h2>
     <p id="removeMemoryDescription">
-      This will remove your saved memory and photo from this quest. This cannot be undone.
+      This will permanently remove your saved memory from this quest.
     </p>
     <p id="removeMemoryError" class="field-error confirmation-error" role="alert" hidden></p>
     <div class="confirmation-actions">
@@ -628,6 +633,12 @@
     </button>
   </section>
 </div>
+
+<dialog id="errorAlertDialog" class="error-alert-dialog" aria-labelledby="errorAlertTitle" aria-describedby="errorAlertMessage">
+  <h2 id="errorAlertTitle">Something went wrong</h2>
+  <p id="errorAlertMessage"></p>
+  <button id="closeErrorAlert" class="secondary-button" type="button">Got it</button>
+</dialog>
 
 <!-- Photo crop modal -->
 <div id="cropModal" class="crop-modal" hidden>

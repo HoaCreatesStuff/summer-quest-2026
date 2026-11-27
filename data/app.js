@@ -137,10 +137,13 @@ function adventureDateForQuestForm(savedSubmission, fallback = localCalendarDate
     : fallback;
 }
 
+const ADVENTURE_START_DATE = "2026-07-15";
+
 function isSelectableAdventureDate(value, today = localCalendarDate()) {
   return (
     isValidLocalCalendarDate(value) &&
     isValidLocalCalendarDate(today) &&
+    value >= ADVENTURE_START_DATE &&
     value <= today
   );
 }
@@ -1068,6 +1071,15 @@ async function migrateLegacyMediaState() {
   }
 }
 
+const errorAlertDialog = document.querySelector("#errorAlertDialog");
+function showErrorAlert(message) {
+  document.querySelector("#errorAlertMessage").textContent = message;
+  if (!errorAlertDialog.open) errorAlertDialog.showModal();
+  document.body.classList.add("error-alert-open");
+}
+document.querySelector("#closeErrorAlert").addEventListener("click", () => errorAlertDialog.close());
+errorAlertDialog.addEventListener("close", () => document.body.classList.remove("error-alert-open"));
+
 function mediaErrorMessage(error, action = "save") {
   const diagnosis = mediaStore.diagnoseError(error);
   const browserErrorName = diagnosis.causeName || (
@@ -1102,7 +1114,7 @@ function reportMediaError(error, action = "save") {
   mediaStore.estimateStorage().then(estimate => {
     console.error(`[Media storage] ${action} storage estimate.`, estimate);
   });
-  window.alert(mediaErrorMessage(error, action));
+  showErrorAlert(mediaErrorMessage(error, action));
 }
 
 function completedSubmission(questId) {
@@ -1255,7 +1267,6 @@ function finalQuestFinaleIsEligible({
   playedCompletionKey = finalQuestFinaleCompletionKey
 }) {
   return (
-    questId === FINAL_QUEST_ID &&
     isNewCompletion === true &&
     completedCount === boardItems.length &&
     Boolean(completionKey) &&
@@ -1475,10 +1486,15 @@ function validateAdventureDateInput({ focus = false } = {}) {
   const value = els.adventureDate.value;
   const today = localCalendarDate();
   els.adventureDate.max = today;
+  const savedDate = completedSubmission(activeQuest?.id)?.adventureDate;
+  const preservesEarlierDate = isValidLocalCalendarDate(savedDate) && savedDate < ADVENTURE_START_DATE && value === savedDate;
+  els.adventureDate.min = preservesEarlierDate ? savedDate : ADVENTURE_START_DATE;
 
   let message = "";
   if (!value || !isValidLocalCalendarDate(value)) {
     message = "Choose a valid date.";
+  } else if (value < ADVENTURE_START_DATE && !preservesEarlierDate) {
+    message = "Adventure dates can't be before July 15, 2026.";
   } else if (value > today) {
     message = "Adventure dates can't be in the future.";
   }
@@ -1643,7 +1659,9 @@ function buildFinalSummary() {
     },
     {
       kind: "friends",
-      html: `Along the way, <strong>${friendCount} ${friendCount === 1 ? "person" : "people"}</strong> joined your adventures.`
+      html: friendCount === 0
+        ? "You explored on your own."
+        : `Across your quests, friends joined you <strong>${friendCount} ${friendCount === 1 ? "time" : "times"}</strong>.`
     },
     {
       kind: "bonuses",
@@ -1705,8 +1723,8 @@ function renderFinalResults() {
       <p class="adventure-closing"><strong>Thanks for celebrating with us and making this birthday unforgettable.</strong></p>
 
       <div class="adventure-complete-actions">
-        <button class="primary-button" type="button" data-final-action="create-keepsake">Create Your Memory Keepsake</button>
-        <button class="secondary-button" type="button" data-final-action="view-journal">View Your Summer Story</button>
+        <button class="primary-button" type="button" data-final-action="create-keepsake">Create Memory Keepsake</button>
+        <button class="secondary-button" type="button" data-final-action="view-journal">View Summer Journal</button>
         <button class="adventure-text-button" type="button" data-final-action="view-board">Back to Board</button>
       </div>
     </div>
@@ -1882,6 +1900,35 @@ function updateBriefingPlacement() {
   }
 }
 
+let pendingDraftDeparture = null;
+const draftSaveError = document.querySelector("#draftSaveError");
+const discardLatestChanges = document.querySelector("#discardLatestChanges");
+function clearDraftSaveError() {
+  draftSaveError.hidden = true;
+  discardLatestChanges.hidden = true;
+  pendingDraftDeparture = null;
+}
+function showDraftSaveError(departure = null) {
+  draftSaveError.hidden = false;
+  if (departure) {
+    pendingDraftDeparture = departure;
+    discardLatestChanges.hidden = false;
+    document.querySelector("#retryDraftSave").focus();
+  }
+}
+document.querySelector("#retryDraftSave").addEventListener("click", () => {
+  const departure = pendingDraftDeparture;
+  if (captureDraft()) {
+    if (departure) departure();
+    else (els.saveQuest.hidden ? els.close : els.saveQuest).focus();
+  }
+});
+discardLatestChanges.addEventListener("click", () => {
+  const departure = pendingDraftDeparture;
+  clearDraftSaveError();
+  departure?.();
+});
+
 function captureDraft() {
   if (!activeQuest || els.sheet.hidden) return false;
   const finalQuest = isFinalQuest(activeQuest);
@@ -1894,6 +1941,7 @@ function captureDraft() {
   };
 
   if (savedSubmission && !questHasUnsavedChanges) {
+    clearDraftSaveError();
     return true;
   }
 
@@ -1907,9 +1955,11 @@ function captureDraft() {
     };
     try {
       save();
+      clearDraftSaveError();
       return true;
     } catch (error) {
       restorePreviousDraft();
+      showDraftSaveError();
       console.warn("[Quest drafts] Final Quest draft could not be saved.", error);
       return false;
     }
@@ -1921,6 +1971,7 @@ function captureDraft() {
     friends: finalQuest ? 0 : friendCount,
     location: els.location.value,
     caption: els.caption.value,
+    adventureDate: els.adventureDate.value,
     selectedBonusIds: [...selectedBonusIds],
     ...(finalQuest ? {
       finalUnlocked: true,
@@ -1929,9 +1980,11 @@ function captureDraft() {
   };
   try {
     save();
+    clearDraftSaveError();
     return true;
   } catch (error) {
     restorePreviousDraft();
+    showDraftSaveError();
     console.warn("[Quest drafts] Draft metadata could not be saved.", error);
     return false;
   }
@@ -1944,6 +1997,8 @@ function draftDiffersFromSavedMemory(draft, saved) {
   const savedBonuses = [...selectedBonusIdsFrom(saved)].sort();
 
   return (
+    (isValidLocalCalendarDate(draft.adventureDate) &&
+      draft.adventureDate !== adventureDateForQuestForm(saved)) ||
     (draft.mediaId || "") !== (saved.mediaId || "") ||
     normalizeFriendCount(draft.friends) !== normalizeFriendCount(saved.friends) ||
     String(draft.location || "").trim() !== String(saved.location || "").trim() ||
@@ -1953,6 +2008,7 @@ function draftDiffersFromSavedMemory(draft, saved) {
 }
 
 function renderQuest(quest, announce = false) {
+  clearDraftSaveError();
   activeQuest = quest;
   els.finalCompleteHeading.hidden = true;
   els.sheet.setAttribute("aria-labelledby", "sheetTitle");
@@ -1971,7 +2027,12 @@ function renderQuest(quest, announce = false) {
   selectedBonusIds = selectedBonusIdsFrom(draft);
   const today = localCalendarDate();
   els.adventureDate.max = today;
-  els.adventureDate.value = adventureDateForQuestForm(existing, today);
+  els.adventureDate.min = isValidLocalCalendarDate(existing?.adventureDate) && existing.adventureDate < ADVENTURE_START_DATE
+    ? existing.adventureDate : ADVENTURE_START_DATE;
+  els.adventureDate.value = adventureDateForQuestForm(
+    draft,
+    adventureDateForQuestForm(existing, today)
+  );
   syncAdventureDateDisplay();
   setAdventureDateError();
   const meta = window.QUEST_CATEGORIES[quest.category];
@@ -2037,6 +2098,12 @@ function openSheet(quest) {
 
 function closeSheet(preserveDraft = true) {
   if (saveInProgress) return;
+  if (els.sheet.hidden) return true;
+  if (preserveDraft && !captureDraft()) {
+    showDraftSaveError(() => closeSheet(false));
+    return false;
+  }
+  clearDraftSaveError();
   const focusTarget = sheetTrigger;
   sheetTrigger = null;
   captionViewportActive = false;
@@ -2045,7 +2112,6 @@ function closeSheet(preserveDraft = true) {
   els.modalWrapper.classList.remove("is-caption-editing");
   els.modalWrapper.style.removeProperty("--quest-visual-viewport-height");
   els.modalWrapper.style.removeProperty("--quest-visual-viewport-top");
-  if (preserveDraft) captureDraft();
   mediaPreviewRequest += 1;
   renderMediaPreview(null, null);
   els.sheet.hidden = true;
@@ -2414,6 +2480,9 @@ function reevaluateDesktopNotice() {
 }
 
 function activeModalContext() {
+  if (errorAlertDialog.open) {
+    return { wrapper: errorAlertDialog, close: () => errorAlertDialog.close(), isQuest: false };
+  }
   if (!els.contactModal.hidden) {
     return {
       wrapper: els.contactModal,
@@ -2466,13 +2535,16 @@ function activeModalContext() {
   return null;
 }
 
-function navigateQuest(offset) {
+function navigateQuest(offset, preserveDraft = true) {
   if (saveInProgress) return;
   const quests = orderedQuests();
   const currentIndex = quests.findIndex(quest => quest.id === activeQuest?.id);
   const target = quests[currentIndex + offset];
   if (!target || els.content.classList.contains("is-transitioning")) return;
-  captureDraft();
+  if (preserveDraft && !captureDraft()) {
+    showDraftSaveError(() => navigateQuest(offset, false));
+    return;
+  }
   const direction = offset > 0 ? "next" : "previous";
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reducedMotion) {
@@ -2665,7 +2737,7 @@ els.confirmCrop.addEventListener("click", async () => {
         renderMediaPreview(null, null);
       }
 
-      window.alert(
+      showErrorAlert(
         "The browser couldn't save this photo's quest details. The new photo wasn't kept, and your existing memory is unchanged. Please try again."
       );
 
@@ -2726,6 +2798,13 @@ function mediaPreviewMarkup(blob, mediaType) {
   activePreviewUrl = URL.createObjectURL(blob);
   media.src = activePreviewUrl;
   media.className = "media-preview-element";
+  const previewQuestId = activeQuest?.id;
+  const previewRecord = { mediaId: activeMediaId, mediaType };
+  media.addEventListener("error", () => {
+    if (media.isConnected && activeQuest?.id === previewQuestId) {
+      renderMediaLoadError(previewRecord, previewQuestId);
+    }
+  });
 
   if (isVideo) {
     media.controls = true;
@@ -2767,6 +2846,7 @@ function renderMediaPreview(
     if (activePreviewUrl) URL.revokeObjectURL(activePreviewUrl);
     activePreviewUrl = "";
     els.mediaPreview.innerHTML = "";
+    els.mediaPreview.classList.remove("memory-recovery");
 
     const hasMedia = Boolean(blob || pending);
     els.mediaUpload.hidden = hasMedia;
@@ -2807,6 +2887,27 @@ function renderMediaPreview(
   applyPreview();
 }
 
+function renderMediaLoadError(record, questId) {
+  if (activeQuest?.id !== questId) return;
+    renderMediaPreview(null, null);
+    els.mediaUpload.hidden = true;
+    els.mediaPreview.hidden = false;
+    els.mediaPreview.classList.add("memory-recovery");
+    const message = document.createElement("p");
+    message.setAttribute("role", "alert");
+    message.textContent = "This memory's photo or video couldn't be loaded. Your saved quest details are still here.";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "secondary-button";
+    retry.textContent = "Retry loading memory";
+    retry.addEventListener("click", () => loadMediaPreviewForRecord(record, questId));
+    const replace = mediaReplacementButton("secondary-button", "Choose Photo");
+    replace.textContent = "Choose Photo";
+    els.mediaPreview.append(message, retry, replace);
+    els.mediaInput.tabIndex = -1;
+    els.mediaInput.setAttribute("aria-hidden", "true");
+}
+
 async function loadMediaPreviewForRecord(record, questId) {
   const requestId = ++mediaPreviewRequest;
   if (!record?.mediaId && !record?.dataUrl) {
@@ -2828,7 +2929,7 @@ async function loadMediaPreviewForRecord(record, questId) {
     renderMediaPreview(blob, activeMediaType);
   } catch (error) {
     if (requestId !== mediaPreviewRequest || activeQuest?.id !== questId) return;
-    reportMediaError(error, "load");
+    renderMediaLoadError(record, questId);
   }
 }
 
@@ -2863,6 +2964,7 @@ els.mediaInput.addEventListener("change", async (event) => {
   const existingMediaId = completedSubmission(questId)?.mediaId || null;
   const priorDraftMediaId = state.drafts[questId]?.mediaId || null;
   const previousMediaRecord = state.drafts[questId] || completedSubmission(questId);
+  const wasDirty = questHasUnsavedChanges;
   let newMediaId = null;
 
   try {
@@ -2877,6 +2979,7 @@ els.mediaInput.addEventListener("change", async (event) => {
 
     activeMediaId = mediaId;
     activeMediaType = blob.type || file.type;
+    markQuestAsChanged();
     renderMediaPreview(blob, activeMediaType, {
       animate: Boolean(previousMediaRecord?.mediaId || previousMediaRecord?.dataUrl)
     });
@@ -2884,6 +2987,8 @@ els.mediaInput.addEventListener("change", async (event) => {
     const draftSaved = captureDraft();
 
     if (!draftSaved) {
+      questHasUnsavedChanges = wasDirty;
+      updateSaveQuestAction();
       activeMediaId = previousMediaRecord?.mediaId || null;
       activeMediaType = previousMediaRecord?.mediaType || null;
       await mediaStore.remove(mediaId);
@@ -2892,7 +2997,7 @@ els.mediaInput.addEventListener("change", async (event) => {
       } else {
         renderMediaPreview(null, null);
       }
-      window.alert("The browser couldn't save this photo's quest details. The new photo wasn't kept, and your existing memory is unchanged. Please try again.");
+      showErrorAlert("The browser couldn't save this photo's quest details. The new photo wasn't kept, and your existing memory is unchanged. Please try again.");
       els.mediaInput.value = "";
       return;
     }
@@ -3004,7 +3109,7 @@ els.saveQuest.addEventListener("click", (event) => {
 
   window.pendingStoryQuestId = activeQuest?.id || null;
   
-  closeSheet();
+  if (closeSheet() === false) return;
   els.viewBoard.click();
 });
 
@@ -3034,7 +3139,7 @@ els.resetBoard.addEventListener("click", async () => {
     localStorage.removeItem(BRIEFING_STATE_KEY);
   } catch (error) {
     console.error("[Quest state] Reset metadata failed.", error);
-    window.alert("The browser couldn't reset the saved quest details. Nothing was removed. Please try again.");
+    showErrorAlert("The browser couldn't reset the saved quest details. Nothing was removed. Please try again.");
     return;
   }
   try {
@@ -3135,7 +3240,7 @@ els.form.addEventListener("submit", async (event) => {
   friendCount = finalQuest ? 0 : normalizeFriendCount(friendCount);
 
   if (!activeMediaId) {
-    alert("Add a photo or video first.");
+    showErrorAlert("Add a photo first.");
     return;
   }
   saveInProgress = true;
@@ -3143,7 +3248,7 @@ els.form.addEventListener("submit", async (event) => {
   const isNewCompletion = !wasCompletedBefore;
   const totalsBeforeSave = getTotals();
   const completionStage =
-    isNewCompletion && !finalQuest
+    isNewCompletion && !finalQuest && totalsBeforeSave.completed < boardItems.length - 1
       ? beginCompletionFocus()
       : null;
   els.saveQuest.disabled = true;
@@ -3250,6 +3355,7 @@ els.form.addEventListener("submit", async (event) => {
     });
 
     if (shouldPlayFinale) {
+      if (!finalQuest) renderQuest(window.QUESTS[FINAL_QUEST_ID]);
       await playFinalQuestFinale(nextSubmission);
     } else if (completionStage) {
       await playCompletionCelebration(completionStage);
@@ -3259,7 +3365,7 @@ els.form.addEventListener("submit", async (event) => {
     els.saveQuest.disabled = false;
   }
 
-  if (isNewCompletion && !finalQuest) {
+  if (isNewCompletion && !finalQuest && getTotals().completed < boardItems.length) {
     window.pendingStoryQuestId = questId;
 
     closeSheet(false);

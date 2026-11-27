@@ -90,7 +90,7 @@
           "city-freebies": {
             questId: "city-freebies",
             adventureDate: "2026-07-01",
-            location: "Stale draft date must not hydrate the form"
+            location: "Saved draft date must hydrate the form"
           }
         },
         questDataMigrationVersion: 3
@@ -116,6 +116,12 @@
         );
 
         const app = frame.contentWindow;
+        // Seed disposable media too, so opening historical records tests dates
+        // rather than blocking on missing-photo alerts.
+        const pixel = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII="), char => char.charCodeAt(0));
+        for (const submission of Object.values(seededState.submissions)) {
+          await app.QuestMediaStore.put(submission.mediaId, new app.Blob([pixel], { type: "image/png" }));
+        }
         const documentUnderTest = frame.contentDocument;
         const dates = app.SummerQuestTestHooks.dates;
         const today = dates.localCalendarDate();
@@ -137,7 +143,7 @@
           await nextFrame();
         };
 
-        await openQuest("city-freebies");
+        await openQuest("golden-hour");
         const dateInput =
           documentUnderTest.querySelector("#adventureDateInput");
         const dateControl =
@@ -168,9 +174,10 @@
           "Local date keys use local calendar getters instead of a UTC ISO date",
           dates.localCalendarDate(lateNightLocalDate) === "2026-08-12"
         );
+        await openQuest("city-freebies");
         check(
-          "A stale per-quest draft date cannot override a new quest default",
-          dateInput.value === today &&
+          "A saved per-quest draft date is restored",
+          dateInput.value === "2026-07-01" &&
             storedState().drafts["city-freebies"].adventureDate === "2026-07-01"
         );
         check(
@@ -212,6 +219,12 @@
           dateInput.value === today
         );
 
+        await openQuest("city-freebies");
+        check(
+          "Navigating away and back retains a new quest draft date",
+          dateInput.value === "2026-07-01"
+        );
+
         await openQuest("ny-eats");
         const originalCompletedAt =
           storedState().submissions["ny-eats"].completedAt;
@@ -220,6 +233,17 @@
           dateInput.value === "2026-07-10" &&
             dateDisplay.textContent === "July 10, 2026" &&
             friendOutput.textContent === "1"
+        );
+
+        const submissionBeforeDateEdit = JSON.stringify(storedState().submissions["ny-eats"]);
+        dateInput.value = "2026-07-18";
+        dateInput.dispatchEvent(new app.Event("input", { bubbles: true }));
+        await openQuest("ny-eats");
+        check(
+          "A date-only edit survives reopening and leaves saved history intact until committed",
+          dateInput.value === "2026-07-18" &&
+            documentUnderTest.querySelector("#saveQuest").textContent === "Save Changes" &&
+            JSON.stringify(storedState().submissions["ny-eats"]) === submissionBeforeDateEdit
         );
 
         dateInput.value = tomorrowKey;
@@ -251,7 +275,7 @@
           "date-test-ny-eats",
           new app.Blob(["memory"], { type: "image/jpeg" })
         );
-        dateInput.value = "2026-07-08";
+        dateInput.value = "2026-07-18";
         dateInput.dispatchEvent(new app.Event("input", { bubbles: true }));
         for (let index = 0; index < 4; index += 1) increment.click();
         documentUnderTest.querySelector("#questForm").dispatchEvent(
@@ -260,13 +284,13 @@
         await waitFor(
           () =>
             storedState().submissions["ny-eats"].adventureDate ===
-              "2026-07-08",
+              "2026-07-18",
           "Valid edited adventure date was not saved."
         );
         const editedSubmission = storedState().submissions["ny-eats"];
         check(
           "Valid edits persist date and friend count without changing completedAt",
-          editedSubmission.adventureDate === "2026-07-08" &&
+          editedSubmission.adventureDate === "2026-07-18" &&
             editedSubmission.friends === 4 &&
             editedSubmission.completedAt === originalCompletedAt
         );
@@ -348,14 +372,14 @@
         ).map(heading => heading.textContent.trim());
         const julyNinthQuestIds = Array.from(
           documentUnderTest
-            .querySelector("#storyDate-1")
+            .querySelector("#storyDate-0")
             .querySelectorAll(".story-entry")
         ).map(entry => entry.dataset.questId);
         check(
           "Journal orders and formats groups by adventureDate",
           JSON.stringify(dateHeadings) === JSON.stringify([
-            "July 8, 2026",
             "July 9, 2026",
+            "July 18, 2026",
             dates.formatAdventureDate(today)
           ])
         );

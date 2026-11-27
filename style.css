@@ -692,6 +692,9 @@ line-height: normal;
   pointer-events: none;
 }
 .quest-card__visual.is-open {
+  background: color-mix(in srgb, var(--board-open-color) 35%, #e8e7e4);
+}
+.keepsake-quest-card .quest-card__visual.is-open {
   background: var(--board-open-color);
 }
 .quest-card__visual.is-completed {
@@ -1726,7 +1729,7 @@ textarea.text-input {
   cursor: pointer;
 }
 .primary-button { 
-  background:var(--coral); 
+  background:var(--coral);
   color:white;
   transition:
     background-color .18s ease,
@@ -3965,3 +3968,34 @@ body.keepsake-preview-open { overflow: hidden; }
     padding: 0 14px;
   }
 }
+
+.memory-recovery {
+  padding: 14px 18px;
+  margin-block: 16px;
+  border: 0;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--coral) 8%, var(--paper-2));
+  color: var(--ink);
+}
+.memory-recovery p { margin: 0; line-height: 1.5; }
+.memory-recovery .text-button { min-height: 44px; margin-top: 12px; }
+
+.media-preview.memory-recovery { aspect-ratio: auto; }
+
+/* Shared error and warning treatment; inline field validation stays plain. */
+.confirmation-error,
+.contact-status.is-error,
+.survey-status.is-error,
+.keepsake-status.is-error,
+.error-alert-dialog {
+  border: 0;
+  border-radius: 18px;
+  padding: 14px 18px;
+  background: color-mix(in srgb, var(--coral) 8%, var(--paper-2));
+  color: var(--ink);
+}
+.error-alert-dialog { width: min(calc(100% - 40px), 460px); max-height: calc(100dvh - 40px); overflow: auto; }
+.error-alert-dialog h2 { font-family: "Libre Baskerville", serif; font-size: 1.3rem; margin: 4px 0 12px; }
+.error-alert-dialog p { line-height: 1.5; white-space: pre-line; margin: 0; }
+.error-alert-dialog::backdrop { background: rgba(20,18,15,.5); }
+body.error-alert-open { overflow: hidden; }

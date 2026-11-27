@@ -460,6 +460,16 @@
           { scoreBeforePostFinalSave, scoreAfterPostFinalSave, postFinalSaved }
         );
         await waitFor(
+          () => !postFinalDocument.querySelector("[data-final-quest-finale]") &&
+            !postFinalDocument.querySelector("#finalResults").hidden,
+          "The finale did not show the Final Summary when a standard quest was last."
+        );
+        check(
+          "Completing a standard quest last shows the Final Summary",
+          !postFinalDocument.querySelector("#finalResults").hidden
+        );
+        postFinalDocument.querySelector('[data-final-action="view-journal"]').click();
+        await waitFor(
           () => postFinalDocument.querySelector(
             '#story-' + postFinalQuestId + ' .story-caption'
           )?.textContent.trim() === postFinalCaption,

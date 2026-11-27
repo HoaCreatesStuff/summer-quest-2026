@@ -33,12 +33,19 @@
     ]}
   ];
 
+  // Display the current feature name without changing persisted answer values.
+  function journalDisplayLabel(text) {
+    return text
+      .replaceAll("Summer Story / Journal", "Summer Journal")
+      .replaceAll("Summer Story / journal", "Summer Journal")
+      .replaceAll("Summer Story", "Summer Journal");
+  }
   function optionId(name, index) { return `${name}-${index}`; }
   function optionsMarkup(name, type, choices) {
-    return `<div class="survey-options">${choices.map((choice, index) => `<label class="survey-option"><input id="${optionId(name, index)}" type="${type}" name="${name}" value="${choice}"><span>${choice}</span></label>`).join("")}</div>`;
+    return `<div class="survey-options">${choices.map((choice, index) => `<label class="survey-option"><input id="${optionId(name, index)}" type="${type}" name="${name}" value="${choice}"><span>${journalDisplayLabel(choice)}</span></label>`).join("")}</div>`;
   }
   function textField(name, label, long = false, helper = "") {
-    return `<div id="${name}Wrap" class="survey-follow-up" hidden><label class="survey-question-label" for="${name}">${label}</label>${helper ? `<p class="survey-helper">${helper}</p>` : ""}${long ? `<textarea id="${name}" name="${name}" class="survey-textarea"></textarea>` : `<input id="${name}" name="${name}" class="survey-short-input" type="text">`}</div>`;
+    return `<div id="${name}Wrap" class="survey-follow-up" hidden><label class="survey-question-label" for="${name}">${journalDisplayLabel(label)}</label>${helper ? `<p class="survey-helper">${helper}</p>` : ""}${long ? `<textarea id="${name}" name="${name}" class="survey-textarea"></textarea>` : `<input id="${name}" name="${name}" class="survey-short-input" type="text">`}</div>`;
   }
   function questionMarkup(item) {
     const [name, label, type, choices, config = {}] = item;
@@ -54,7 +61,7 @@
       q13: 14
     };
     const displayNumber = displayNumbers[name] || Number(name.slice(1));
-    const numberedLabel = `${displayNumber}. ${label}`;
+    const numberedLabel = `${displayNumber}. ${journalDisplayLabel(label)}`;
     if (type === "textarea") return `<div class="survey-question">${textField(name, numberedLabel, true, config.helper || "").replace(" hidden", "")}</div>`;
     const helper = config.max ? `<p class="survey-helper">Choose up to ${config.max}.</p>` : "";
     const after = `${config.max ? `<p id="${name}Limit" class="survey-limit" aria-live="polite">Choose up to ${config.max}.</p>` : ""}${config.follow ? textField(config.follow[0], config.follow[1], false, config.helper || "") : ""}${config.other ? textField(config.other[0], config.other[1]) : ""}${config.friction ? textField(config.friction[0], config.friction[1]) : ""}`;

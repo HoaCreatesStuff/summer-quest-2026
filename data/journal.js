@@ -489,6 +489,7 @@
     saveKeepsakeBtn.disabled = !validKeepsakeName();
     shareKeepsakeBtn.disabled = !validKeepsakeName();
     keepsakeStatus.textContent = "";
+    keepsakeStatus.classList.remove("is-error");
   }
 
   async function captureVideoFrame(source, cacheKey = source) {
@@ -876,7 +877,7 @@
   function setKeepsakeActionState(isPreparing) {
     saveKeepsakeBtn.disabled = isPreparing || !validKeepsakeName();
     shareKeepsakeBtn.disabled = isPreparing || !validKeepsakeName();
-    saveKeepsakeBtn.textContent = isPreparing ? "Preparing keepsake..." : "Save to Camera Roll";
+    saveKeepsakeBtn.textContent = isPreparing ? "Preparing keepsake..." : "Save Keepsake";
     shareKeepsakeBtn.textContent = isPreparing ? "Preparing keepsake..." : "Share";
   }
 
@@ -887,6 +888,7 @@
     }
     setKeepsakeActionState(true);
     keepsakeGeneratedPreview.classList.remove("is-revealed");
+    keepsakeStatus.classList.remove("is-error");
     keepsakeStatus.textContent = "Preparing keepsake...";
     keepsakeShimmer.hidden = false;
     keepsakePreviewStage.classList.add("is-preparing");
@@ -908,6 +910,7 @@
       return true;
     } catch (error) {
   console.error("Keepsake PNG generation failed:", error);
+  keepsakeStatus.classList.add("is-error");
   keepsakeStatus.textContent = "We couldn't prepare the PNG. Please try again.";
   setKeepsakeActionState(false);
   return false;
@@ -1456,7 +1459,7 @@
       console.log('[Journal Export] PDF generation completed', pdfBlob.size, 'bytes');
       const url=URL.createObjectURL(pdfBlob); const a=document.createElement('a'); a.href=url; a.download='Summer-Journal-2026.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
       console.log('[Journal Export] download triggered');
-    } catch(e){ console.error('[Journal Export] FAILED at stage', e); console.error(e.stack||e); alert('PDF export failed. Please try again. (see console for details)'); }
+    } catch(e){ console.error('[Journal Export] FAILED at stage', e); console.error(e.stack||e); showErrorAlert('We couldn’t export your journal. Please try again.'); }
     finally{ btn.textContent=orig; btn.disabled=false; }
   }
 
@@ -1503,7 +1506,7 @@
       detail: { page }
     }));
     document.title = page === "story"
-      ? "My Summer Story — NYC Summer Quest"
+      ? "My Summer Journal — NYC Summer Quest"
       : page === "keepsake"
         ? "Create Memory Keepsake — NYC Summer Quest"
         : page === "survey"
